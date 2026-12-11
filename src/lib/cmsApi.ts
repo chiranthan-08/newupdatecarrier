@@ -23,17 +23,27 @@ async function parseError(res: Response): Promise<string> {
   return `Request failed (${res.status})`
 }
 
+async function parseJsonResponse<T>(res: Response, endpoint: string): Promise<T> {
+  const contentType = res.headers.get('content-type') || ''
+  if (!contentType.toLowerCase().includes('application/json')) {
+    throw new Error(
+      `API endpoint (${endpoint}) returned non-JSON response (${res.status}). Ensure the backend/serverless API routes are active.`,
+    )
+  }
+  return (await res.json()) as T
+}
+
 export async function fetchPublicCms(previewDraft = false): Promise<PublicCmsResponse> {
   const url = previewDraft ? '/api/cms/public?preview=draft' : '/api/cms/public'
   const res = await fetch(url, { credentials: 'include' })
   if (!res.ok) throw new Error(await parseError(res))
-  return (await res.json()) as PublicCmsResponse
+  return parseJsonResponse<PublicCmsResponse>(res, url)
 }
 
 export async function fetchAuthStatus(): Promise<AuthStatusResponse> {
   const res = await fetch('/api/auth/me', { credentials: 'include' })
   if (!res.ok) throw new Error(await parseError(res))
-  return (await res.json()) as AuthStatusResponse
+  return parseJsonResponse<AuthStatusResponse>(res, '/api/auth/me')
 }
 
 export async function loginAdmin(email: string, password: string): Promise<AuthStatusResponse> {

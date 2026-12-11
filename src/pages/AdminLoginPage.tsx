@@ -13,6 +13,7 @@ export function AdminLoginPage() {
   const [checking, setChecking] = useState(true)
   const [configured, setConfigured] = useState(true)
   const [canSelfSetup, setCanSelfSetup] = useState(false)
+  const [apiUnavailable, setApiUnavailable] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -22,14 +23,21 @@ export function AdminLoginPage() {
     fetchAuthStatus()
       .then((res) => {
         if (!active) return
+        setApiUnavailable(false)
         setConfigured(res.configured)
         setCanSelfSetup(Boolean(res.canSelfSetup))
         if (res.authenticated) {
           navigate('/admin', { replace: true })
         }
       })
-      .catch(() => {
-        if (active) setConfigured(false)
+      .catch((err) => {
+        if (!active) return
+        setApiUnavailable(true)
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to reach the admin authentication API (/api/auth/me).',
+        )
       })
       .finally(() => {
         if (active) setChecking(false)
@@ -197,7 +205,7 @@ export function AdminLoginPage() {
 
             <button
               type="submit"
-              disabled={submitting || (!configured && !canSelfSetup)}
+              disabled={submitting || apiUnavailable || (!configured && !canSelfSetup)}
               className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white shadow-md transition-all hover:bg-primary-light disabled:opacity-60"
             >
               {submitting ? (

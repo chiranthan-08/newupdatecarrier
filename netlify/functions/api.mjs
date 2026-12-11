@@ -26,11 +26,12 @@ const ROUTES = {
 
 function normalizePath(rawPath) {
   if (!rawPath) return '/'
-  if (rawPath.startsWith('/.netlify/functions/api')) {
-    const rest = rawPath.slice('/.netlify/functions/api'.length)
-    return `/api${rest.startsWith('/') ? rest : `/${rest}`}`
+  const stripped = rawPath.length > 1 ? rawPath.replace(/\/+$/, '') : rawPath
+  if (stripped.startsWith('/.netlify/functions/api')) {
+    const rest = stripped.slice('/.netlify/functions/api'.length)
+    return rest ? `/api${rest.startsWith('/') ? rest : `/${rest}`}` : '/api'
   }
-  return rawPath
+  return stripped
 }
 
 export async function handler(event) {
