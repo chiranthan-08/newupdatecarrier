@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { BrowserRouter, Navigate, Routes, Route } from 'react-router-dom'
 import { PageLoader } from './components/shared/PageLoader'
 import { ConsultationProvider } from './context/ConsultationContext'
 import { VisitCounterProvider } from './context/VisitCounterContext'
@@ -11,7 +11,6 @@ import { CounsellingPage } from './pages/CounsellingPage'
 import { ConceptPicker } from './pages/ConceptPicker'
 import { ConceptB } from './pages/ConceptB'
 import { ConceptC } from './pages/ConceptC'
-import { AdminLoginPage } from './pages/AdminLoginPage'
 import { AdminDashboardPage } from './pages/AdminDashboardPage'
 
 export default function App() {
@@ -30,7 +29,7 @@ export default function App() {
               <Route path="/concepts" element={<ConceptPicker />} />
               <Route path="/concept-b" element={<ConceptB />} />
               <Route path="/concept-c" element={<ConceptC />} />
-              <Route path="/admin/login" element={<AdminLoginPage />} />
+              <Route path="/admin/login" element={<Navigate to="/admin" replace />} />
               <Route path="/admin" element={<AdminDashboardPage />} />
               <Route path="/admin/*" element={<AdminDashboardPage />} />
             </Routes>

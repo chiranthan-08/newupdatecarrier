@@ -26,7 +26,9 @@ import {
   unpublishSection,
   uploadCmsMedia,
 } from './cmsService.js'
-import { getClientIp, getQuery, parseImageUploadRequest, readJsonBody, requireAdmin, sendJson } from './http.js'
+import { getClientIp, getQuery, parseImageUploadRequest, readJsonBody, sendJson } from './http.js'
+
+const PUBLIC_ADMIN_EMAIL = 'admin@careerlensindia.com'
 
 export async function handleAuthLogin(req, res) {
   if (req.method !== 'POST') {
@@ -205,16 +207,7 @@ export async function handleCmsPublic(req, res) {
   }
 
   const query = getQuery(req)
-  let useDraft = false
-  if (query.preview === 'draft') {
-    const token = extractSessionToken(req)
-    const session = token ? await verifySessionToken(token) : null
-    if (!session) {
-      sendJson(res, 401, { error: 'Admin authentication required to preview drafts.' })
-      return
-    }
-    useDraft = true
-  }
+  const useDraft = query.preview === 'draft'
 
   try {
     const payload = await getPublicContent(useDraft)
@@ -226,9 +219,6 @@ export async function handleCmsPublic(req, res) {
 }
 
 export async function handleCmsAdmin(req, res) {
-  const session = await requireAdmin(req, res)
-  if (!session) return
-
   if (req.method === 'GET') {
     try {
       const state = await getAdminState()
@@ -250,7 +240,7 @@ export async function handleCmsAdmin(req, res) {
     }
 
     try {
-      const state = await saveDraftSection(body.section, body.data, session.email)
+      const state = await saveDraftSection(body.section, body.data, PUBLIC_ADMIN_EMAIL)
       sendJson(res, 200, state)
     } catch (err) {
       sendJson(res, 400, { error: err instanceof Error ? err.message : 'Failed to save draft' })
@@ -270,13 +260,13 @@ export async function handleCmsAdmin(req, res) {
     try {
       let state
       if (body.action === 'publish') {
-        state = await publishSection(body.section, session.email)
+        state = await publishSection(body.section, PUBLIC_ADMIN_EMAIL)
       } else if (body.action === 'unpublish') {
-        state = await unpublishSection(body.section, session.email)
+        state = await unpublishSection(body.section, PUBLIC_ADMIN_EMAIL)
       } else if (body.action === 'publishAll') {
-        state = await publishAllSections(session.email)
+        state = await publishAllSections(PUBLIC_ADMIN_EMAIL)
       } else if (body.action === 'resetSection') {
-        state = await resetSectionToDefaults(body.section, session.email)
+        state = await resetSectionToDefaults(body.section, PUBLIC_ADMIN_EMAIL)
       } else {
         sendJson(res, 400, { error: 'Unsupported action.' })
         return
@@ -296,23 +286,18 @@ export async function handleCmsActivity(req, res) {
     sendJson(res, 405, { error: 'Method not allowed' })
     return
   }
-  const session = await requireAdmin(req, res)
-  if (!session) return
 
   const state = await getAdminState()
   sendJson(res, 200, { activity: state.activity }, { 'Cache-Control': 'no-store' })
 }
 
 export async function handleCmsUpload(req, res) {
-  const session = await requireAdmin(req, res)
-  if (!session) return
-
   if (req.method === 'POST') {
     try {
       const parsed = await parseImageUploadRequest(req)
       const uploaded = await uploadCmsMedia({
         ...parsed,
-        actorEmail: session.email,
+        actorEmail: PUBLIC_ADMIN_EMAIL,
       })
       sendJson(res, 200, uploaded)
     } catch (err) {
@@ -324,7 +309,7 @@ export async function handleCmsUpload(req, res) {
   if (req.method === 'DELETE') {
     try {
       const body = await readJsonBody(req, 32 * 1024)
-      const result = await removeCmsMedia(String(body.url || ''), session.email)
+      const result = await removeCmsMedia(String(body.url || ''), PUBLIC_ADMIN_EMAIL)
       sendJson(res, 200, result)
     } catch (err) {
       sendJson(res, 400, { error: err instanceof Error ? err.message : 'Delete failed' })

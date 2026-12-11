@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import {
   AlertCircle,
+  ArrowLeft,
   BookOpen,
   CalendarDays,
   CheckCircle2,
@@ -12,7 +13,6 @@ import {
   Layers,
   LayoutDashboard,
   Loader2,
-  LogOut,
   Menu,
   Phone,
   Users,
@@ -32,8 +32,6 @@ import { ContactEditor } from '../components/admin/editors/ContactEditor'
 import { useCms } from '../hooks/useCms'
 import {
   fetchAdminCmsState,
-  fetchAuthStatus,
-  logoutAdmin,
   runAdminCmsAction,
   saveAdminSectionDraft,
 } from '../lib/cmsApi'
@@ -124,11 +122,10 @@ const NAV_ITEMS: Array<{
 ]
 
 export function AdminDashboardPage() {
-  const navigate = useNavigate()
   const { refresh: refreshPublicCms } = useCms()
 
-  const [authUserEmail, setAuthUserEmail] = useState<string>('')
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [activeTab, setActiveTab] = useState<AdminTab>('overview')
@@ -139,23 +136,19 @@ export function AdminDashboardPage() {
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
 
   const loadDashboard = useCallback(async () => {
+    setLoading(true)
+    setLoadError(null)
     try {
-      const auth = await fetchAuthStatus()
-      if (!auth.authenticated || !auth.user) {
-        navigate('/admin/login', { replace: true })
-        return
-      }
-      setAuthUserEmail(auth.user.email)
       const adminState = await fetchAdminCmsState()
       setState(adminState)
       setDraftDoc(adminState.draft)
       setDirtySection({})
-    } catch {
-      navigate('/admin/login', { replace: true })
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Failed to load CareerLens Admin CMS.')
     } finally {
       setLoading(false)
     }
-  }, [navigate])
+  }, [])
 
   useEffect(() => {
     document.title = 'Admin Dashboard — CareerLens India'
@@ -264,20 +257,41 @@ export function AdminDashboardPage() {
     }
   }
 
-  const handleLogout = async () => {
-    try {
-      await logoutAdmin()
-    } finally {
-      navigate('/admin/login', { replace: true })
-    }
-  }
-
-  if (loading || !state || !draftDoc) {
+  if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-page">
         <div className="flex items-center gap-3 rounded-2xl border border-border bg-white px-6 py-4 shadow-sm">
           <Loader2 className="h-5 w-5 animate-spin text-secondary" />
           <span className="text-sm font-medium text-primary">Loading CareerLens Admin CMS...</span>
+        </div>
+      </div>
+    )
+  }
+
+  if (loadError || !state || !draftDoc) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-page px-4">
+        <div className="w-full max-w-md rounded-2xl border border-red-200 bg-white p-6 text-center shadow-sm">
+          <AlertCircle className="mx-auto h-8 w-8 text-red-600" />
+          <h1 className="mt-3 font-serif text-xl text-primary">Unable to load Admin CMS</h1>
+          <p className="mt-1.5 text-sm text-muted">
+            {loadError || 'Unable to connect to the CMS API.'}
+          </p>
+          <div className="mt-5 flex items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => void loadDashboard()}
+              className="rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary-light"
+            >
+              Retry
+            </button>
+            <Link
+              to="/"
+              className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-section-alt"
+            >
+              Back to Website
+            </Link>
+          </div>
         </div>
       </div>
     )
@@ -316,7 +330,7 @@ export function AdminDashboardPage() {
 
         <div className="border-b border-border/70 bg-section-alt/60 px-5 py-3">
           <p className="text-[11px] font-semibold tracking-wider text-secondary uppercase">Admin CMS</p>
-          <p className="mt-0.5 truncate text-xs font-medium text-primary">{authUserEmail}</p>
+          <p className="mt-0.5 truncate text-xs font-medium text-primary">Public Admin Workspace</p>
         </div>
 
         <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
@@ -363,14 +377,13 @@ export function AdminDashboardPage() {
             <Globe className="h-3.5 w-3.5 text-secondary" />
             View Live Website
           </a>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50/70 px-3 py-2 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100"
+          <Link
+            to="/"
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-border px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-section-alt"
           >
-            <LogOut className="h-3.5 w-3.5" />
-            Sign Out
-          </button>
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to Website
+          </Link>
         </div>
       </aside>
 
@@ -387,14 +400,13 @@ export function AdminDashboardPage() {
             Menu
           </button>
           <span className="font-serif text-lg text-primary">{activeNav.label}</span>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="rounded-lg p-2 text-red-600 hover:bg-red-50"
-            aria-label="Sign Out"
+          <Link
+            to="/"
+            className="rounded-lg p-2 text-slate-600 hover:bg-section-alt hover:text-primary"
+            aria-label="Back to Website"
           >
-            <LogOut className="h-4 w-4" />
-          </button>
+            <ArrowLeft className="h-4 w-4" />
+          </Link>
         </header>
 
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
