@@ -6,5 +6,11 @@ import { cmsPlugin } from './vite-plugin-cms.js'
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), visitCounterPlugin(), cmsPlugin()],
+  server: {
+    host: true,
+  },
+  preview: {
+    host: true,
+  },
 })
 
